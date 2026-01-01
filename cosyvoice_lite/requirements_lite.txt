@@ -1,0 +1,23 @@
+# CosyVoice Lite Requirements
+# Core dependencies for basic functionality
+
+# PyTorch (adjust version based on CUDA availability)
+torch>=1.9.0
+torchaudio>=0.9.0
+
+# Audio processing
+numpy>=1.19.0
+
+# Configuration and utilities
+PyYAML>=5.4.0
+hyperpyyaml>=1.2.0
+
+# Model downloading
+modelscope>=1.0.0
+
+# Optional: VLLM acceleration
+# vllm>=0.2.0  # Uncomment if using VLLM
+
+# Development dependencies
+# pytest>=6.0.0
+# black>=22.0.0
