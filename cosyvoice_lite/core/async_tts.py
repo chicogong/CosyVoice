@@ -10,10 +10,13 @@ from typing import AsyncGenerator, Optional, Dict, Any
 from hyperpyyaml import load_hyperpyyaml
 from modelscope import snapshot_download
 
-from cosyvoice.cli.frontend import CosyVoiceFrontEnd
-from cosyvoice.cli.model import CosyVoice3Model
-from cosyvoice.utils.class_utils import get_model_type
-from cosyvoice.utils.file_utils import logging
+try:
+    from cosyvoice.cli.frontend import CosyVoiceFrontEnd
+    from cosyvoice.cli.model import CosyVoice3Model
+    from cosyvoice.utils.class_utils import get_model_type
+    from cosyvoice.utils.file_utils import logging
+except ImportError as e:
+    raise ImportError(f"CosyVoice components not available: {e}. Please ensure CosyVoice is properly installed.")
 
 
 class AsyncCosyVoice3:
