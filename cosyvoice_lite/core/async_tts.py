@@ -12,7 +12,7 @@ from modelscope import snapshot_download
 
 try:
     from cosyvoice.cli.frontend import CosyVoiceFrontEnd
-    from cosyvoice.cli.model import CosyVoice3Model
+    from cosyvoice.cli.model import CosyVoiceModel, CosyVoice2Model, CosyVoice3Model
     from cosyvoice.utils.class_utils import get_model_type
     from cosyvoice.utils.file_utils import logging
 except ImportError as e:
@@ -45,16 +45,14 @@ class AsyncCosyVoice3:
         if not os.path.exists(self.model_dir):
             self.model_dir = snapshot_download(self.model_dir)
 
-        config_path = f'{self.model_dir}/cosyvoice3.yaml'
+        config_path = f'{self.model_dir}/cosyvoice.yaml'
         if not os.path.exists(config_path):
-            raise ValueError(f'{config_path} not found!')
+            raise ValueError(f'Config file not found: {config_path}')
 
         with open(config_path, 'r') as f:
-            configs = load_hyperpyyaml(f, overrides={
-                'qwen_pretrain_path': os.path.join(self.model_dir, 'CosyVoice-BlankEN')
-            })
+            configs = load_hyperpyyaml(f)
 
-        assert get_model_type(configs) == CosyVoice3Model
+        model_type = get_model_type(configs)
 
         # Initialize frontend
         self._frontend = CosyVoiceFrontEnd(
@@ -68,18 +66,15 @@ class AsyncCosyVoice3:
         self._sample_rate = configs['sample_rate']
 
         # Initialize model
-        if torch.cuda.is_available() is False and self.fp16 is True:
+        if not torch.cuda.is_available() and self.fp16:
             self.fp16 = False
-            logging.warning('no cuda device, set fp16 to False')
 
-        self._model = CosyVoice3Model(configs['llm'], configs['flow'], configs['hift'], self.fp16)
+        self._model = model_type(configs['llm'], configs['flow'], configs['hift'], self.fp16)
         self._model.load(
             f'{self.model_dir}/llm.pt',
             f'{self.model_dir}/flow.pt',
             f'{self.model_dir}/hift.pt'
         )
-
-        logging.info("CosyVoice3 model loaded successfully")
 
     async def synthesize_zero_shot(
         self,
@@ -102,15 +97,10 @@ class AsyncCosyVoice3:
         """
         await self.initialize()
 
-        if '<|endofprompt|>' not in prompt_text + tts_text:
-            logging.warning('<|endofprompt|> not found, check your input text')
-
         # Text normalization
         normalized_prompt = self._frontend.text_normalize(prompt_text, split=False, text_frontend=True)
 
         for text_chunk in self._frontend.text_normalize(tts_text, split=True, text_frontend=True):
-            if len(text_chunk) < 0.5 * len(normalized_prompt):
-                logging.warning(f'synthesis text {text_chunk} too short than prompt text {normalized_prompt}')
 
             # Prepare model input
             model_input = await asyncio.get_event_loop().run_in_executor(

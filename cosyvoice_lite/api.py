@@ -9,38 +9,16 @@ from typing import AsyncGenerator, Dict, Any, Optional, List
 from pathlib import Path
 
 from .core.async_tts import AsyncCosyVoice3
-from .core.vllm_process import get_vllm_manager, shutdown_vllm_manager
-from .models.model_manager import ModelManager
-from .utils.audio_utils import save_audio, normalize_audio, compute_audio_features
+from .utils.audio_utils import save_audio, normalize_audio
 
 
 class CosyVoiceLite:
-    """
-    Simplified async interface for CosyVoice3
+    """Simplified async interface for CosyVoice3 basic synthesis"""
 
-    Features:
-    - Async/await interface
-    - Separated VLLM processes
-    - Organized model file structure
-    - Basic synthesis functions only
-    """
-
-    def __init__(
-        self,
-        model_dir: str,
-        use_vllm: bool = False,
-        num_vllm_processes: int = 1,
-        fp16: bool = False,
-        organize_models: bool = True
-    ):
+    def __init__(self, model_dir: str, fp16: bool = False):
         self.model_dir = model_dir
-        self.use_vllm = use_vllm
-        self.num_vllm_processes = num_vllm_processes
         self.fp16 = fp16
-        self.organize_models = organize_models
-
         self._tts_engine = None
-        self._model_manager = None
         self._initialized = False
 
     async def initialize(self):
@@ -48,27 +26,13 @@ class CosyVoiceLite:
         if self._initialized:
             return
 
-        # Organize model files if requested
-        if self.organize_models:
-            self._model_manager = ModelManager()
-            file_mapping = self._model_manager.organize_model_files(self.model_dir)
-            print(f"Organized model files: {len(file_mapping)} files")
-
-            # Use organized model directory
-            working_model_dir = self._model_manager.base_dir
-        else:
-            working_model_dir = self.model_dir
+        working_model_dir = self.model_dir
 
         # Initialize TTS engine
         self._tts_engine = AsyncCosyVoice3(str(working_model_dir), fp16=self.fp16)
         await self._tts_engine.initialize()
 
-        # Initialize VLLM if requested
-        if self.use_vllm:
-            await get_vllm_manager(str(working_model_dir), self.num_vllm_processes)
-
         self._initialized = True
-        print("CosyVoice Lite initialized successfully")
 
     async def synthesize(
         self,
@@ -106,9 +70,6 @@ class CosyVoiceLite:
                 if normalize_output:
                     result['tts_speech'] = normalize_audio(result['tts_speech'])
 
-                # Add audio features
-                features = compute_audio_features(result['tts_speech'], self._tts_engine.sample_rate)
-                result['audio_features'] = features
 
                 yield result
         else:
@@ -124,9 +85,6 @@ class CosyVoiceLite:
                 if normalize_output:
                     result['tts_speech'] = normalize_audio(result['tts_speech'])
 
-                # Add audio features
-                features = compute_audio_features(result['tts_speech'], self._tts_engine.sample_rate)
-                result['audio_features'] = features
 
                 yield result
 
