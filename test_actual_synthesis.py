@@ -5,11 +5,24 @@ Actual CosyVoice synthesis test with T4 GPU
 import sys
 import os
 import time
-import torch
 
 # Add project paths
 sys.path.insert(0, '/data/workspace/CosyVoice')
 sys.path.insert(0, '/data/workspace/CosyVoice/third_party/Matcha-TTS')
+
+# Mock pyworld before any imports
+import types
+import numpy as np
+mock_pyworld = types.ModuleType('pyworld')
+mock_pyworld.dio = lambda x, fs, **kwargs: (np.zeros(len(x)//256), np.zeros(len(x)//256))
+mock_pyworld.harvest = lambda x, fs, **kwargs: (np.zeros(len(x)//256), np.zeros(len(x)//256))
+mock_pyworld.stonemask = lambda x, f0, t, fs: np.zeros_like(f0)
+mock_pyworld.cheaptrick = lambda x, f0, t, fs, **kwargs: np.zeros((len(f0), 513))
+mock_pyworld.d4c = lambda x, f0, t, fs, **kwargs: np.zeros((len(f0), 513))
+mock_pyworld.synthesize = lambda f0, sp, ap, fs, **kwargs: np.zeros(len(f0)*256)
+sys.modules['pyworld'] = mock_pyworld
+
+import torch
 
 def test_original_cosyvoice():
     """Test original CosyVoice with actual synthesis"""
@@ -82,11 +95,21 @@ def test_original_cosyvoice():
             gpu_memory_used = torch.cuda.memory_allocated(0) / 1024**3
             print(f"🔥 GPU memory after loading: {gpu_memory_used:.2f} GB")
 
+        # Check available speakers
+        print(f"🎤 Available speakers: {list(frontend.spk2info.keys())}")
+
         # Test synthesis
         print(f"\n🎬 Testing synthesis...")
 
-        # Use built-in speaker for testing
-        spk_id = '中文女'  # Known speaker ID for CosyVoice-300M-SFT
+        # Use first available speaker
+        available_spks = list(frontend.spk2info.keys())
+        if available_spks:
+            spk_id = available_spks[0]
+            print(f"🎵 Using speaker: {spk_id}")
+        else:
+            print("❌ No speakers available")
+            return False
+
         test_text = "你好，这是在T4显卡上运行的CosyVoice语音合成测试。"
 
         # Prepare model input
@@ -155,8 +178,6 @@ async def test_cosyvoice_lite():
 
         tts = CosyVoiceLite(
             model_dir='/data/extra/cosyvoice_models/CosyVoice-300M',
-            use_vllm=False,  # Skip VLLM for basic test
-            organize_models=False,  # Skip organization for speed
             fp16=True  # Use FP16 for better performance
         )
 

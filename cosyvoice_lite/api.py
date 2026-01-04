@@ -226,11 +226,7 @@ class CosyVoiceLite:
         if self._tts_engine:
             await self._tts_engine.cleanup()
 
-        if self.use_vllm:
-            await shutdown_vllm_manager()
-
         self._initialized = False
-        print("CosyVoice Lite cleaned up")
 
     def __del__(self):
         """Cleanup on deletion"""

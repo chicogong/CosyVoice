@@ -59,7 +59,7 @@ class AsyncCosyVoice3:
             configs['get_tokenizer'],
             configs['feat_extractor'],
             f'{self.model_dir}/campplus.onnx',
-            f'{self.model_dir}/speech_tokenizer_v3.onnx',
+            f'{self.model_dir}/speech_tokenizer_v1.onnx',
             f'{self.model_dir}/spk2info.pt',
             configs['allowed_special']
         )
